@@ -1,21 +1,16 @@
 import atexit
-import json
 import logging.config
 import logging.handlers
 import pathlib
 
-import _config as config
+from _config import SMTPSettings, load_smtp_settings
 
-def logHarvestConfiguration(
-    host: str, 
-    port: str, 
-    sender: str, 
-    to: str, 
-    user: str, 
-    pwd: str,
-    timeout: int = 5
-) -> json:
-  """Configure logging for the Fellerbuncher application."""
+
+def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
+  """Return the dictConfig for the Fellerbuncher application.
+
+  The error-mail handler is only included when ``smtp`` is given.
+  """
 
   harvestConfig = {
     "version": 1,
@@ -79,18 +74,6 @@ def logHarvestConfiguration(
         "maxBytes": 400000,
         "backupCount": 3
       },
-      "fellerbuncher_mail": {
-        "class": "logging.handlers.SMTPHandler",
-        "level": "ERROR",
-        "formatter": "json",
-        "mailhost": (host,int(port)),
-        "fromaddr": sender,
-        "toaddrs": to,
-        "subject": "Fellerbuncher Error",
-        "credentials": (user,rf'{pwd}'),
-        "secure": (),
-        "timeout": timeout
-      },
       "queue_handler": {
         "class": "logging.handlers.QueueHandler",
         "handlers": [
@@ -98,7 +81,6 @@ def logHarvestConfiguration(
           "stderr",
           "fellerbuncher_json",
           "fellerbuncher_json_error",
-          "fellerbuncher_mail"
         ],
         "respect_handler_level": True
       }
@@ -112,22 +94,30 @@ def logHarvestConfiguration(
       }
     }
   }
+
+  if smtp is not None:
+    harvestConfig["handlers"]["fellerbuncher_mail"] = {
+      "class": "logging.handlers.SMTPHandler",
+      "level": "ERROR",
+      "formatter": "json",
+      "mailhost": (smtp.host, smtp.port),
+      "fromaddr": smtp.sender,
+      "toaddrs": list(smtp.to),
+      "subject": "Fellerbuncher Error",
+      "credentials": smtp.credentials,
+      # SMTPHandler only uses `secure` (STARTTLS) when credentials are set.
+      "secure": () if smtp.credentials else None,
+      "timeout": smtp.timeout,
+    }
+    harvestConfig["handlers"]["queue_handler"]["handlers"].append("fellerbuncher_mail")
+
   return harvestConfig
 
 
-def Fellerbuncher() -> None:
-  """Initialize the Fellerbuncher application."""
-  
-  # Configure logging
-  harvestConfig = logHarvestConfiguration(
-    host=config.EMAIL_HOST, 
-    port=config.EMAIL_PORT[1], 
-    sender=config.EMAIL_SENDER, 
-    to=config.EMAIL_TO, 
-    user=config.EMAIL_USER, 
-    pwd=config.EMAIL_PWD,
-    timeout=1
-  )
+def setup_logging(smtp: SMTPSettings | None = None) -> None:
+  """Configure logging for the Fellerbuncher application and start the queue listener."""
+
+  harvestConfig = build_logging_config(smtp)
 
   # Create logs directory if it doesn't exist
   logs_dir = pathlib.Path("logs")
@@ -141,11 +131,17 @@ def Fellerbuncher() -> None:
 
 
 if __name__ == "__main__":
-  
+  from dotenv import load_dotenv
+
+  load_dotenv()
   lumberjack = logging.getLogger(__name__)
-  
-  Fellerbuncher()
-  logging.basicConfig(level="DEBUG")
+
+  try:
+    smtp_settings = load_smtp_settings()
+  except ValueError as e:
+    raise SystemExit(f"Configuration error: {e}") from None
+
+  setup_logging(smtp_settings)
 
   lumberjack.info("Fellerbuncher started", extra={"acdc": "EXTRA INFO"})
   lumberjack.debug("Debugging information", extra={"acdc": "EXTRA DEBUG"})
