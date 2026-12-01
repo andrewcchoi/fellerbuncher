@@ -1,10 +1,134 @@
-# Modern Python Logging
-[source: mcoding](https://github.com/mCodingLLC/VideosSampleCode/tree/master/videos/135_modern_logging)
-This repo contains the code for this video: https://youtu.be/9L77QExPmI0
+# Fellerbuncher
 
-## Python Version Compatibility Warning
-- To fully follow this video, you will need Python 3.12+. Most of the code can be adapted for lower versions with minor changes.
-- The contained logging configs are *INCORRECT* for Python 3.8 or below.
-  - This is because "root" was not added as a synonym for the root logger until Python 3.9: https://docs.python.org/3/whatsnew/3.9.html.
-  - In Python 3.8 and below, use the empty string "" instead of "root", or use the top-level key "root" instead of putting the root config under "loggers".
-- The way of setting up the QueueHandler specified in the video only works in 3.12+. You will need to manually hook up your QueueListener in lower versions.
+A ready-made Python logging setup built on the standard library's `logging.config.dictConfig`. Records go through a queue to a background thread, which sends them to:
+
+| Handler | Level | Output |
+|---|---|---|
+| `stdout` | DEBUG–INFO (INFO and below) | one-line text: `timestamp: message` |
+| `stderr` | WARNING and above | detailed text: `timestamp [LEVEL\|module\|Lline]: message` + traceback |
+| `fellerbuncher_json` | DEBUG and above | `logs/fellerbuncher.log.jsonl` (JSON Lines, rotating) |
+| `fellerbuncher_json_error` | ERROR and above | `logs/fellerbuncher_error.log.jsonl` (JSON Lines, rotating) |
+| `fellerbuncher_mail` | ERROR and above | email via SMTP, **only if configured** |
+
+Log files rotate at 400 KB and keep 3 backups.
+
+```
+logger ──▶ StructuredQueueHandler ──▶ queue ──▶ QueueListener thread ──┬─▶ stdout
+                                                                        ├─▶ stderr
+                                                                        ├─▶ fellerbuncher.log.jsonl
+                                                                        ├─▶ fellerbuncher_error.log.jsonl
+                                                                        └─▶ SMTP (optional)
+```
+
+Because the slow handlers (file, SMTP) run on the listener thread, the code doing the logging never waits on them.
+
+## Requirements
+
+- **Python 3.12+.** The code uses `typing.override` and dictConfig's `QueueHandler` `handlers:` key, both added in 3.12.
+- `python-dotenv` (see `requirements.txt`)
+
+## Setup
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # optional: only needed for error emails
+```
+
+## Configuration
+
+Email is the only thing that needs configuring, and it's optional. Settings come from environment variables, or from a `.env` file loaded by `python-dotenv`. See [`.env.example`](.env.example).
+
+| Variable | Required for email | Notes |
+|---|---|---|
+| `EMAIL_HOST` | yes | SMTP server hostname |
+| `EMAIL_PORT` | yes | a **single** port number, e.g. `587` |
+| `EMAIL_SENDER` | yes | From address |
+| `EMAIL_TO` | yes | one or more recipients, comma-separated |
+| `EMAIL_USER` | no | SMTP login; must be set together with `EMAIL_PWD`. When set, STARTTLS is used |
+| `EMAIL_PWD` | no | SMTP password; must be set together with `EMAIL_USER` |
+| `EMAIL_TIMEOUT` | no | SMTP timeout in seconds (default `5`) |
+
+- **None of the required variables set:** email is disabled and everything else works.
+- **Only some set:** startup stops with `Configuration error: …` naming what's missing.
+
+## Running the demo
+
+From the repo root (log paths are relative to the current directory):
+
+```bash
+python log_harvester.py
+```
+
+It logs one message at every level, one exception and one stack trace. `logs/` is created if it doesn't exist.
+
+## Using it in your own code
+
+```python
+import logging
+
+from dotenv import load_dotenv
+
+from _config import load_smtp_settings
+from log_harvester import setup_logging
+
+load_dotenv()
+setup_logging(load_smtp_settings())   # pass None (or nothing) to skip email
+
+log = logging.getLogger(__name__)
+log.info("job started", extra={"job_id": 42})   # extra fields become JSON keys
+```
+
+Call `setup_logging()` once, at startup. It stops the listener automatically at exit (`atexit`).
+
+## Output
+
+Console:
+
+```text
+2026-11-30T19:25:59-0800: Fellerbuncher started
+2026-11-30T19:25:59-0800 [ERROR|log_harvester|L155]: exception message
+Traceback (most recent call last):
+  ...
+ZeroDivisionError: division by zero
+```
+
+JSON Lines (one object per line, pretty-printed here):
+
+```json
+{
+  "timestamp": "2026-12-01T03:25:59.359509+00:00",
+  "level": "ERROR",
+  "thread_name": "MainThread",
+  "task_name": null,
+  "logger": "__main__",
+  "module": "log_harvester",
+  "function": "<module>",
+  "line": 155,
+  "message": "exception message",
+  "exc_info": "Traceback (most recent call last):\n  File \"log_harvester.py\", line 153, in <module>\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero"
+}
+```
+
+- `exc_info` and `stack_info` are separate fields, so `message` is always just the message.
+- Keys passed with `extra={...}` are added as top-level fields.
+- An `extra` key that clashes with a built-in field (e.g. `level`) is written as `extra_level`.
+
+## Project layout
+
+| File | Purpose |
+|---|---|
+| `log_harvester.py` | `build_logging_config()` (the dictConfig dict), `setup_logging()`, and the demo entry point |
+| `log_handlers.py` | `StructuredQueueHandler`: a `QueueHandler` that keeps the message and traceback separate (the stdlib version merges them on 3.12+) |
+| `log_formatter.py` | `HarvestJSONFormatter` (JSON Lines output) and `NonErrorFilter` (keeps stdout to INFO and below) |
+| `_config.py` | `load_smtp_settings()`: reads and checks the `EMAIL_*` variables |
+| `harvesting_configs/examples/` | step-by-step reference configs from the mCoding video. These are **for reading, not loading**: their `mylogger.*` paths refer to the video's code, not this repo |
+
+## Credits
+
+Based on mCoding's [Modern Python Logging](https://youtu.be/9L77QExPmI0) ([source](https://github.com/mCodingLLC/VideosSampleCode/tree/master/videos/135_modern_logging)).
+
+## License
+
+[MIT](LICENSE)
