@@ -14,6 +14,14 @@ dependencies = [
   "python-dotenv>=1.0",
 ]
 
+# Dev tooling, declared twice so both workflows get it:
+# - PEP 735 dependency group: `uv sync` installs it by default; pip 25.1+ via `pip install --group dev`.
+# - Extra: `pip install -e ".[dev]"` on any pip version.
+[dependency-groups]
+dev = [
+  "pytest>=8",
+]
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8",
