@@ -2,6 +2,7 @@ import atexit
 import logging.config
 import logging.handlers
 import pathlib
+from collections.abc import Callable
 
 from _config import SMTPSettings, load_smtp_settings
 
@@ -114,8 +115,13 @@ def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
   return harvestConfig
 
 
-def setup_logging(smtp: SMTPSettings | None = None) -> None:
-  """Configure logging for the Fellerbuncher application and start the queue listener."""
+def setup_logging(smtp: SMTPSettings | None = None) -> Callable[[], None]:
+  """Configure logging for the Fellerbuncher application and start the queue listener.
+
+  Returns a ``shutdown()`` function that stops the listener and flushes queued
+  records. It is also registered with ``atexit``. Calling it more than once is
+  safe, and so is calling it after the listener was stopped directly.
+  """
 
   harvestConfig = build_logging_config(smtp)
 
@@ -125,9 +131,20 @@ def setup_logging(smtp: SMTPSettings | None = None) -> None:
 
   logging.config.dictConfig(harvestConfig)
   queue_handler = logging.getHandlerByName("queue_handler")
-  if queue_handler is not None:
-    queue_handler.listener.start()
-    atexit.register(queue_handler.listener.stop)
+  listener = getattr(queue_handler, "listener", None)
+  if listener is None:
+    return lambda: None
+
+  listener.start()
+
+  def shutdown() -> None:
+    # QueueListener.stop() is not idempotent on 3.12 (it calls _thread.join()
+    # after _thread was set to None), so skip it if it's already stopped.
+    if listener._thread is not None:
+      listener.stop()
+
+  atexit.register(shutdown)
+  return shutdown
 
 
 if __name__ == "__main__":

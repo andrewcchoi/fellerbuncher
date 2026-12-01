@@ -24,17 +24,25 @@ Because the slow handlers (file, SMTP) run on the listener thread, the code doin
 
 ## Requirements
 
-- **Python 3.12+.** The code uses `typing.override` and dictConfig's `QueueHandler` `handlers:` key, both added in 3.12.
-- `python-dotenv` (see `requirements.txt`)
+- **Python 3.12+.** The code uses `typing.override` and dictConfig's `QueueHandler` `handlers:` key, both added in 3.12. `pyproject.toml` enforces this, so installing on an older Python is refused.
+- `python-dotenv` (installed automatically)
 
 ## Setup
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # optional: only needed for error emails
+pip install -e ".[dev]"   # or `pip install -e .` without pytest
+cp .env.example .env      # optional: only needed for error emails
 ```
+
+## Tests
+
+```bash
+pytest
+```
+
+The tests cover config parsing, the JSON formatter and filter, the queue handler, and an end-to-end run through `setup_logging()` into a temp directory. CI runs them on Python 3.12–3.14 (`.github/workflows/tests.yml`).
 
 ## Configuration
 
@@ -80,7 +88,7 @@ log = logging.getLogger(__name__)
 log.info("job started", extra={"job_id": 42})   # extra fields become JSON keys
 ```
 
-Call `setup_logging()` once, at startup. It stops the listener automatically at exit (`atexit`).
+Call `setup_logging()` once, at startup. It stops the listener automatically at exit (`atexit`). It also returns a `shutdown()` function you can call to flush and stop logging earlier. Calling it more than once is safe.
 
 ## Output
 
@@ -123,6 +131,8 @@ JSON Lines (one object per line, pretty-printed here):
 | `log_handlers.py` | `StructuredQueueHandler`: a `QueueHandler` that keeps the message and traceback separate (the stdlib version merges them on 3.12+) |
 | `log_formatter.py` | `HarvestJSONFormatter` (JSON Lines output) and `NonErrorFilter` (keeps stdout to INFO and below) |
 | `_config.py` | `load_smtp_settings()`: reads and checks the `EMAIL_*` variables |
+| `tests/` | pytest suite |
+| `pyproject.toml` | package metadata, dependencies, Python 3.12+ requirement, pytest settings |
 | `harvesting_configs/examples/` | step-by-step reference configs from the mCoding video. These are **for reading, not loading**: their `mylogger.*` paths refer to the video's code, not this repo |
 
 ## Credits

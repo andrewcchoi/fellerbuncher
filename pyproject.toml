@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fellerbuncher"
+version = "0.1.0"
+description = "Ready-made Python logging setup: queued handlers, console split, rotating JSON Lines files, optional SMTP alerts."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+]
+
+[tool.setuptools]
+# Flat layout: top-level modules, no package directory.
+py-modules = ["_config", "log_formatter", "log_handlers", "log_harvester"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
