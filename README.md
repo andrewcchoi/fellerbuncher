@@ -27,7 +27,19 @@ Because the slow handlers (file, SMTP) run on the listener thread, the code doin
 - **Python 3.12+.** The code uses `typing.override` and dictConfig's `QueueHandler` `handlers:` key, both added in 3.12. `pyproject.toml` enforces this, so installing on an older Python is refused.
 - `python-dotenv` (installed automatically)
 
-## Setup
+## Installing in your project
+
+Not on PyPI; install from GitHub:
+
+```bash
+uv add "git+https://github.com/andrewcchoi/fellerbuncher@main"
+# or
+pip install "git+https://github.com/andrewcchoi/fellerbuncher@main"
+```
+
+Pin a tag or commit instead of `@main` for reproducible builds.
+
+## Developing
 
 With [uv](https://docs.astral.sh/uv/):
 
@@ -72,10 +84,10 @@ Email is the only thing that needs configuring, and it's optional. Settings come
 
 ## Running the demo
 
-From the repo root (log paths are relative to the current directory):
+Logs go to `logs/` under the current directory:
 
 ```bash
-python log_harvester.py
+uv run python -m fellerbuncher   # or `python -m fellerbuncher` in an activated venv
 ```
 
 It logs one message at every level, one exception and one stack trace. `logs/` is created if it doesn't exist.
@@ -87,8 +99,7 @@ import logging
 
 from dotenv import load_dotenv
 
-from _config import load_smtp_settings
-from log_harvester import setup_logging
+from fellerbuncher import load_smtp_settings, setup_logging
 
 load_dotenv()
 setup_logging(load_smtp_settings())   # pass None (or nothing) to skip email
@@ -99,13 +110,15 @@ log.info("job started", extra={"job_id": 42})   # extra fields become JSON keys
 
 Call `setup_logging()` once, at startup. It stops the listener automatically at exit (`atexit`). It also returns a `shutdown()` function you can call to flush and stop logging earlier. Calling it more than once is safe.
 
+Do this once in your entry point. Other modules just use `logging.getLogger(__name__)`; they don't import fellerbuncher.
+
 ## Output
 
 Console:
 
 ```text
 2026-11-30T19:25:59-0800: Fellerbuncher started
-2026-11-30T19:25:59-0800 [ERROR|log_harvester|L155]: exception message
+2026-11-30T19:25:59-0800 [ERROR|__main__|L30]: exception message
 Traceback (most recent call last):
   ...
 ZeroDivisionError: division by zero
@@ -120,11 +133,11 @@ JSON Lines (one object per line, pretty-printed here):
   "thread_name": "MainThread",
   "task_name": null,
   "logger": "__main__",
-  "module": "log_harvester",
-  "function": "<module>",
-  "line": 155,
+  "module": "__main__",
+  "function": "main",
+  "line": 30,
   "message": "exception message",
-  "exc_info": "Traceback (most recent call last):\n  File \"log_harvester.py\", line 153, in <module>\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero"
+  "exc_info": "Traceback (most recent call last):\n  File \".../fellerbuncher/__main__.py\", line 28, in main\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero"
 }
 ```
 
@@ -136,10 +149,12 @@ JSON Lines (one object per line, pretty-printed here):
 
 | File | Purpose |
 |---|---|
-| `log_harvester.py` | `build_logging_config()` (the dictConfig dict), `setup_logging()`, and the demo entry point |
-| `log_handlers.py` | `StructuredQueueHandler`: a `QueueHandler` that keeps the message and traceback separate (the stdlib version merges them on 3.12+) |
-| `log_formatter.py` | `HarvestJSONFormatter` (JSON Lines output) and `NonErrorFilter` (keeps stdout to INFO and below) |
-| `_config.py` | `load_smtp_settings()`: reads and checks the `EMAIL_*` variables |
+| `src/fellerbuncher/__init__.py` | public API: `setup_logging`, `build_logging_config`, `load_smtp_settings`, `SMTPSettings`, `StructuredQueueHandler`, `HarvestJSONFormatter`, `NonErrorFilter` |
+| `src/fellerbuncher/harvester.py` | `build_logging_config()` (the dictConfig dict) and `setup_logging()` |
+| `src/fellerbuncher/__main__.py` | the demo (`python -m fellerbuncher`) |
+| `src/fellerbuncher/handlers.py` | `StructuredQueueHandler`: a `QueueHandler` that keeps the message and traceback separate (the stdlib version merges them on 3.12+) |
+| `src/fellerbuncher/formatter.py` | `HarvestJSONFormatter` (JSON Lines output) and `NonErrorFilter` (keeps stdout to INFO and below) |
+| `src/fellerbuncher/config.py` | `load_smtp_settings()`: reads and checks the `EMAIL_*` variables |
 | `tests/` | pytest suite |
 | `pyproject.toml` | package metadata, dependencies, Python 3.12+ requirement, pytest settings |
 | `harvesting_configs/examples/` | step-by-step reference configs from the mCoding video. These are **for reading, not loading**: their `mylogger.*` paths refer to the video's code, not this repo |

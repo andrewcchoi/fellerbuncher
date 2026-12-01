@@ -6,9 +6,9 @@ import logging.handlers
 
 import pytest
 
-from _config import load_smtp_settings
-from log_handlers import StructuredQueueHandler
-from log_harvester import build_logging_config, setup_logging
+from fellerbuncher.config import load_smtp_settings
+from fellerbuncher.handlers import StructuredQueueHandler
+from fellerbuncher.harvester import build_logging_config, setup_logging
 
 SMTP_ENV = {
     "EMAIL_HOST": "smtp.example.com",

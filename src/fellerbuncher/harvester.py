@@ -4,7 +4,7 @@ import logging.handlers
 import pathlib
 from collections.abc import Callable
 
-from _config import SMTPSettings, load_smtp_settings
+from fellerbuncher.config import SMTPSettings
 
 
 def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
@@ -26,7 +26,7 @@ def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
         "datefmt": "%Y-%m-%dT%H:%M:%S%z"
       },
       "json": {
-        "()": "log_formatter.HarvestJSONFormatter",
+        "()": "fellerbuncher.formatter.HarvestJSONFormatter",
         "fmt_keys": {
           "timestamp": "timestamp",
           "level": "levelname",
@@ -42,7 +42,7 @@ def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
     },
     "filters": {
       "no_errors": {
-        "()": "log_formatter.NonErrorFilter"
+        "()": "fellerbuncher.formatter.NonErrorFilter"
       }
     },
     "handlers": {
@@ -76,7 +76,7 @@ def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
         "backupCount": 3
       },
       "queue_handler": {
-        "class": "log_handlers.StructuredQueueHandler",
+        "class": "fellerbuncher.handlers.StructuredQueueHandler",
         "handlers": [
           "stdout",
           "stderr",
@@ -146,29 +146,3 @@ def setup_logging(smtp: SMTPSettings | None = None) -> Callable[[], None]:
   atexit.register(shutdown)
   return shutdown
 
-
-if __name__ == "__main__":
-  from dotenv import load_dotenv
-
-  load_dotenv()
-  lumberjack = logging.getLogger(__name__)
-
-  try:
-    smtp_settings = load_smtp_settings()
-  except ValueError as e:
-    raise SystemExit(f"Configuration error: {e}") from None
-
-  setup_logging(smtp_settings)
-
-  lumberjack.info("Fellerbuncher started", extra={"acdc": "EXTRA INFO"})
-  lumberjack.debug("Debugging information", extra={"acdc": "EXTRA DEBUG"})
-  lumberjack.warning("Warning message", extra={"acdc": "EXTRA WARNING"})
-  lumberjack.error("Error message", extra={"acdc": "EXTRA ERROR"})
-  lumberjack.critical("Critical error message", extra={"acdc": "EXTRA CRITICAL"})
-
-  try:
-      1 / 0
-  except ZeroDivisionError:
-      lumberjack.exception("exception message")
-
-  lumberjack.info("Stack info example", stack_info=True)
