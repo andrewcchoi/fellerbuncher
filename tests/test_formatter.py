@@ -4,7 +4,7 @@ import logging
 import pytest
 from conftest import make_record, raised
 
-from log_formatter import HarvestJSONFormatter, NonErrorFilter
+from fellerbuncher.formatter import HarvestJSONFormatter, NonErrorFilter
 
 FMT_KEYS = {
     "level": "levelname",

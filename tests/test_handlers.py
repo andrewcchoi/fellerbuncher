@@ -4,7 +4,7 @@ import queue
 
 from conftest import make_record, raised
 
-from log_handlers import StructuredQueueHandler, has_exception
+from fellerbuncher.handlers import StructuredQueueHandler, has_exception
 
 
 def prepare(record):

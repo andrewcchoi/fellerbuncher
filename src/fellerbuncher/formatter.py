@@ -3,7 +3,7 @@ import json
 import logging
 from typing import override
 
-from log_handlers import has_exception
+from fellerbuncher.handlers import has_exception
 
 LOG_RECORD_BUILTIN_ATTRS = {
     "args",
