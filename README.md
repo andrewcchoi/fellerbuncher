@@ -29,6 +29,15 @@ Because the slow handlers (file, SMTP) run on the listener thread, the code doin
 
 ## Setup
 
+With [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync                   # creates .venv, installs the project + dev group from uv.lock
+cp .env.example .env      # optional: only needed for error emails
+```
+
+Or with pip:
+
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -39,7 +48,7 @@ cp .env.example .env      # optional: only needed for error emails
 ## Tests
 
 ```bash
-pytest
+uv run pytest             # or `pytest` inside an activated venv
 ```
 
 The tests cover config parsing, the JSON formatter and filter, the queue handler, and an end-to-end run through `setup_logging()` into a temp directory. CI runs them on Python 3.12–3.14 (`.github/workflows/tests.yml`).
