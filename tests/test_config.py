@@ -1,6 +1,6 @@
 import pytest
 
-from _config import DEFAULT_TIMEOUT, load_smtp_settings
+from fellerbuncher.config import DEFAULT_TIMEOUT, load_smtp_settings
 
 BASE = {
     "EMAIL_HOST": "smtp.example.com",

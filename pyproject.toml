@@ -27,11 +27,12 @@ dev = [
   "pytest>=8",
 ]
 
-[tool.setuptools]
-# Flat layout: top-level modules, no package directory.
-py-modules = ["_config", "log_formatter", "log_handlers", "log_harvester"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fellerbuncher = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
 addopts = "-ra"
