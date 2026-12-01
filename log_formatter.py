@@ -3,6 +3,8 @@ import json
 import logging
 from typing import override
 
+from log_handlers import has_exception
+
 LOG_RECORD_BUILTIN_ATTRS = {
     "args",
     "asctime",
@@ -51,10 +53,14 @@ class HarvestJSONFormatter(logging.Formatter):
                 record.created, tz=dt.timezone.utc
             ).isoformat(),
         }
-        if record.exc_info is not None:
+        # Via StructuredQueueHandler the traceback arrives as text in exc_text;
+        # when the formatter is used directly, exc_info may still be set.
+        if record.exc_text:
+            always_fields["exc_info"] = record.exc_text
+        elif has_exception(record):
             always_fields["exc_info"] = self.formatException(record.exc_info)
 
-        if record.stack_info is not None:
+        if record.stack_info:
             always_fields["stack_info"] = self.formatStack(record.stack_info)
 
         message = {
@@ -65,9 +71,15 @@ class HarvestJSONFormatter(logging.Formatter):
         }
         message.update(always_fields)
 
+        # `extra={...}` fields. Don't let one silently overwrite an output
+        # field (e.g. extra={"level": ...}); keep it under an "extra_" prefix.
         for key, val in record.__dict__.items():
-            if key not in LOG_RECORD_BUILTIN_ATTRS:
-                message[key] = val
+            if key in LOG_RECORD_BUILTIN_ATTRS:
+                continue
+            out_key = key
+            while out_key in message:
+                out_key = f"extra_{out_key}"
+            message[out_key] = val
 
         return message
 
