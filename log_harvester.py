@@ -75,7 +75,7 @@ def build_logging_config(smtp: SMTPSettings | None = None) -> dict:
         "backupCount": 3
       },
       "queue_handler": {
-        "class": "logging.handlers.QueueHandler",
+        "class": "log_handlers.StructuredQueueHandler",
         "handlers": [
           "stdout",
           "stderr",
@@ -152,4 +152,6 @@ if __name__ == "__main__":
   try:
       1 / 0
   except ZeroDivisionError:
-      lumberjack.exception("exception message:\n")
+      lumberjack.exception("exception message")
+
+  lumberjack.info("Stack info example", stack_info=True)
